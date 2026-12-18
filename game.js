@@ -170,12 +170,14 @@ function paint(c,key,id,a,b,size,dir=1,angle=0){
  else c.drawImage(images[key],...f,-w/2,-h,w,h);c.restore()
  return h
 }
-function sizeOf(id){
- const name=animals[id]
- if(/whale|elephant|giraffe|orca/i.test(name))return 194
- if(/rhino|hippo|bear|bison|moose|shark|walrus|gorilla|crocodile/i.test(name))return 160
- if(/frog|mouse|bee|butterfly|fish|chameleon|rabbit|meerkat|squirrel|puffin|toucan|parrot|finch|owl/i.test(name))return 79
- return 119
+const rangerHeight=127
+function dimensions(id){
+ const [key,index]=spriteKeys[id], [,,w,h]=frames[key][index]
+ const ratio=animalScale[animals[id]]
+ const s=rangerHeight*(ratio.height ? ratio.height/h : ratio.length/w)
+ // Keep the smallest wildlife recognizable at normal zoom and on phones.
+ const size=Math.max(s*Math.max(w,h),clamp(20/scale,23,42))
+ return {size,width:size*w/Math.max(w,h),height:size*h/Math.max(w,h)}
 }
 function label(a,b,name){
  ctx.font='bold 18px system-ui';ctx.textAlign='center'
@@ -189,6 +191,10 @@ function render(){
   canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)
  }
  scale=Math.max(W/1550,H/1380,Math.min(W/800,H/940))*zoom
+ // Leave room for the largest swimmers when arriving from the guide.
+ if(water(lastPlace)&&focus!==null&&animalScale[animals[focus]].length>2.6){
+  scale=Math.min(scale,W/1700*zoom)
+ }
  const rx=W/scale/2,ry=H/scale/2
  ctx.setTransform(d*scale,0,0,d*scale,W*d/2,H*d/2)
  ctx.translate(-x,-y)
@@ -204,7 +210,10 @@ function render(){
  function critter(a,b,id,seed,home,selected=false){
   const phase=seed+t*(.27+.13*Math.sin(seed)),u=a+Math.sin(phase)*78,v=b+Math.sin(phase*1.7)*46
   if(habitat(u,v)===home){a=u;b=v}
-  draw.push({a,b,id,size:sizeOf(id),dir:Math.cos(phase)>0?1:-1,bob:Math.abs(Math.sin(phase*14))*5,selected})
+  const dims=dimensions(id)
+  // Lift the feet less than the head grows so tall animals stay in view.
+  b+=Math.max(0,dims.height-145)*.42
+  draw.push({a,b,id,...dims,dir:Math.cos(phase)>0?1:-1,bob:Math.abs(Math.sin(phase*14))*5,selected})
  }
  function grid(step,fn){
   for(let i=Math.floor((x-rx-440)/step);i<(x+rx+440)/step;i++)
@@ -229,19 +238,24 @@ function render(){
   }
  }else for(const a of [-490,475,-215,124])prop(p.x+a,p.y+(Math.abs(a)>400?345:-280),list[1],155)
  const ids=focus===null?p.ids:[focus,...p.ids.filter(n=>n!==focus)]
- ;[[231,42],[-248,60],[-235,-150],[112,-184],[-115,269]].forEach(([a,b],i)=>{
+ // Stagger large bodies around the landing point without changing the spawn count.
+ const spacious=water(p)&&ids.slice(0,5).some(id=>dimensions(id).width>350)
+ const spots=spacious
+  ? [[focus!==null&&dimensions(ids[0]).width<330?245:390,116],[-385,158],[-336,-207],[310,-237],[-48,377]]
+  : [[248,42],[-405,161],[-256,-121],[112,-184],[-98,281]]
+ spots.forEach(([a,b],i)=>{
   if(habitat(p.x+a,p.y+b)===p)critter(p.x+a,p.y+b,ids[i%ids.length],i*13.6,p,i===0&&focus!==null)
  })
- draw.push({key:'ranger',a:x,b:y+44,size:mode==='walk'?127:212,id:mode==='walk'?(moving?1+Math.floor(t*8)%2:0):6,dir:face,bob:moving?Math.abs(Math.sin(t*10))*7:mode==='boat'?Math.sin(t*3)*4:0})
- for(const o of draw.sort((a,b)=>a.b-b.b)){
+ draw.push({key:'ranger',a:x,b:y+44,size:mode==='walk'?rangerHeight:212,id:mode==='walk'?(moving?1+Math.floor(t*8)%2:0):6,dir:face,bob:moving?Math.abs(Math.sin(t*10))*7:mode==='boat'?Math.sin(t*3)*4:0})
+ for(const o of draw.sort((a,b)=>a.key==='ranger'?1:b.key==='ranger'?-1:a.b-b.b)){
   const {a,b,size,id,key,dir,bob=0}=o
   if(key==="terrain"&&hits.some(h=>Math.abs(h.a-a)<size*.38&&b-h.b>=0&&b-h.b<size*.76))ctx.globalAlpha=.26
   else ctx.globalAlpha=o.alpha||1
   if(Math.abs(x-a)>rx+size||b<y-ry-12||b>y+ry+size)continue
-  oval(ctx,a,b,size*.36,size*.075,'#20332138')
+  oval(ctx,a,b,(o.width||size)*.36,(o.width||size)*.075,'#20332138')
   const [sheet,index]=key?[key,id]:spriteKeys[id]
   const height=paint(ctx,sheet,index,a,b-bob,size,dir,bob*.004)
-  if(!key)hits.push({a,b,height,size,id,selected:o.selected})
+  if(!key)hits.push({a,b:b-bob,height,width:o.width,id,selected:o.selected})
   ctx.globalAlpha=1
  }
  ctx.globalAlpha=1
@@ -330,7 +344,7 @@ function controls(){
  window.onblur=()=>{keys.clear();jx=jy=0}
  canvas.onpointerdown=e=>{
   const a=x+(e.clientX-innerWidth/2)/scale,b=y+(e.clientY-innerHeight/2)/scale
-  const hit=hits.slice().reverse().find(o=>Math.abs(o.a-a)<o.size/2&&b<=o.b&&b>=o.b-o.height)
+  const hit=hits.slice().reverse().find(o=>Math.abs(o.a-a)<Math.max(o.width/2,17/scale)&&Math.abs(b-o.b+o.height/2)<Math.max(o.height/2,17/scale))
   if(hit)tip(animals[hit.id])
   else goal={x:clamp(a,0,WIDTH),y:clamp(b,0,HEIGHT)}
  }
