@@ -336,7 +336,10 @@ function controls(){
   keys.add(k)
   if(e.repeat)return
   if(k==='m')browse(false)
-  if(k==='f')browse(true)
+  if(k==='f'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   e.preventDefault()
+   browse(true)
+  }
   if(k==='l')labels=!labels
   if(['1','2'].includes(k))travel(['walk','boat'][Number(k)-1])
  }
