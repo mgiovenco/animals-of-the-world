@@ -3,7 +3,7 @@
 Owen’s Safari is a peaceful, free-roaming browser game. Open index.html in a modern browser with all the PNG and JS files alongside it. No build step or server is needed. For GitHub Pages, serve the root of main.
 
 - Move with WASD, arrow keys, the on-screen stick, or a tap on the ground. Hold Shift for extra speed.
-- Choose Walk (1), Jeep (2), or Boat (3). Boats launch automatically at the coast. Choosing Boat inland takes you to water. Choosing Walk or Jeep at sea takes you to shore.
+- Choose Walk (1) or Boat (2). Boats launch automatically at the coast. Choosing Boat inland takes you to water. Choosing Walk at sea takes you to shore.
 - Tap an animal for its name. L toggles labels. Animals (F) lets you search for an animal and visit it.
 - World map (M) offers 55 destinations on seven continents and at sea. Choose a dot or use the list. Escape closes the guide.
 - Use + and − on the screen to zoom. The music note toggles synthesized nature sounds.

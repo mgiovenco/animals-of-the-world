@@ -51,7 +51,7 @@ const water=p=>p.continent===7||p.kind==='river'
 
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d')
 const dialog=document.querySelector('dialog'),images={},keys=new Set()
-let x=places[0].x,y=places[0].y,mode='walk',overland='walk',zoom=1,scale=1,t=0
+let x=places[0].x,y=places[0].y,mode='walk',zoom=1,scale=1,t=0
 let face=1,moving=false,goal=null,jx=0,jy=0,focus=null,lastPlace,timer,labels=false,hits=[]
 function tip(message){
  $('tip').textContent=message
@@ -61,8 +61,8 @@ function tip(message){
 }
 function sync(){
  const p=habitat(x,y)
- mode=water(p)?'boat':overland
- for(const k of ['walk','jeep','boat'])$(k).setAttribute('aria-pressed',mode===k)
+ mode=water(p)?'boat':'walk'
+ for(const k of ['walk','boat'])$(k).setAttribute('aria-pressed',mode===k)
  if(p!==lastPlace){
   lastPlace=p
   $('region').textContent=continents[p.continent]
@@ -76,7 +76,6 @@ function visit(p,id=null){
 }
 function travel(k){
  goal=null
- if(k!=='boat')overland=k
  if((mode==='boat')!==(k==='boat')){
   // Search outwards for the opposite shore.
   outer:for(let r=380;r<240000;r+=320)for(let i=0;i<32;i++){
@@ -97,7 +96,7 @@ function move(dt){
  const n=Math.hypot(dx,dy)
  moving=n>.02
  if(!moving)return
- const step=Math.min(goal?n:Infinity,dt*({walk:240,jeep:850,boat:930}[mode])*(keys.has('shift')?2:1))
+ const step=Math.min(goal?n:Infinity,dt*({walk:240,boat:930}[mode])*(keys.has('shift')?2:1))
  x=clamp(x+step*dx/n,0,WIDTH);y=clamp(y+step*dy/n,0,HEIGHT)
  if(Math.abs(dx)>.08)face=Math.sign(dx)
  if(goal&&step>=n)goal=null
@@ -145,10 +144,30 @@ function ground(i,j){
  if(tiles.size>=48)tiles.delete(tiles.keys().next().value)
  tiles.set(key,tile);return tile
 }
+// A few atlas cells overlap. Mask only the neighboring silhouette, once per frame.
+// Each strip records side, first row, last row and the horizontal cut.
+const cleanSprites={}
+function prepareSprites(){
+ for(const [key,entries] of Object.entries(spriteCuts)){
+  cleanSprites[key]={}
+  for(const [id,strips] of Object.entries(entries)){
+   const rect=frames[key][id],tile=document.createElement('canvas')
+   tile.width=rect[2];tile.height=rect[3]
+   const c=tile.getContext('2d')
+   c.drawImage(images[key],...rect,0,0,tile.width,tile.height)
+   for(const [side,start,end,edge] of strips){
+    c.clearRect(side<0?0:edge,start,side<0?edge:tile.width-edge,end-start+1)
+   }
+   cleanSprites[key][id]=tile
+  }
+ }
+}
 function paint(c,key,id,a,b,size,dir=1,angle=0){
  const f=frames[key][id],s=size/Math.max(f[2],f[3]),w=f[2]*s,h=f[3]*s
  c.save();c.translate(a,b);c.scale(dir,1);c.rotate(angle)
- c.drawImage(images[key],...f,-w/2,-h,w,h);c.restore()
+ const clean=cleanSprites[key]?.[id]
+ if(clean)c.drawImage(clean,-w/2,-h,w,h)
+ else c.drawImage(images[key],...f,-w/2,-h,w,h);c.restore()
  return h
 }
 function sizeOf(id){
@@ -202,7 +221,7 @@ function render(){
   const id=list[1+Math.floor(r()*(list.length-1))]
   prop(a,b,id,([2,7,13,14,18,22,23].includes(id)?112:309)*(.68+r()*.62))
  })
- grid(355,(a,b,h,r)=>critter(a,b,h.ids[Math.floor(r()*h.ids.length)],r()*100,h))
+ grid(440,(a,b,h,r)=>critter(a,b,h.ids[Math.floor(r()*h.ids.length)],r()*100,h))
  const list=biomes[p.kind]
  if(!water(p)){
   for(const [a,b,i,s] of [[-510,-110,1,340],[405,-95,2,365],[-125,-225,3,142],[-590,408,3,167],[590,395,1,220],[170,425,3,115]]){
@@ -210,10 +229,10 @@ function render(){
   }
  }else for(const a of [-490,475,-215,124])prop(p.x+a,p.y+(Math.abs(a)>400?345:-280),list[1],155)
  const ids=focus===null?p.ids:[focus,...p.ids.filter(n=>n!==focus)]
- ;[[231,42],[-248,60],[-235,-150],[112,-184],[-190,277],[278,245],[-492,119],[542,86]].forEach(([a,b],i)=>{
+ ;[[231,42],[-248,60],[-235,-150],[112,-184],[-115,269]].forEach(([a,b],i)=>{
   if(habitat(p.x+a,p.y+b)===p)critter(p.x+a,p.y+b,ids[i%ids.length],i*13.6,p,i===0&&focus!==null)
  })
- draw.push({key:'ranger',a:x,b:y+44,size:mode==='walk'?127:212,id:mode==='walk'?(moving?1+Math.floor(t*8)%2:0):mode==='boat'?6:3,dir:face,bob:moving?Math.abs(Math.sin(t*10))*7:mode==='boat'?Math.sin(t*3)*4:0})
+ draw.push({key:'ranger',a:x,b:y+44,size:mode==='walk'?127:212,id:mode==='walk'?(moving?1+Math.floor(t*8)%2:0):6,dir:face,bob:moving?Math.abs(Math.sin(t*10))*7:mode==='boat'?Math.sin(t*3)*4:0})
  for(const o of draw.sort((a,b)=>a.b-b.b)){
   const {a,b,size,id,key,dir,bob=0}=o
   if(key==="terrain"&&hits.some(h=>Math.abs(h.a-a)<size*.38&&b-h.b>=0&&b-h.b<size*.76))ctx.globalAlpha=.26
@@ -293,8 +312,8 @@ function controls(){
  $('book').onclick=()=>browse(true);$('map').onclick=()=>browse(false);$('close').onclick=()=>dialog.close()
  $('plus').onclick=()=>zoom=Math.min(2,zoom*1.2)
  $('minus').onclick=()=>zoom=Math.max(.65,zoom/1.2)
- ;['walk','jeep','boat'].forEach((k,i)=>{
-  icon($(k).firstElementChild,'ranger',3*i)
+ ;['walk','boat'].forEach((k,i)=>{
+  icon($(k).firstElementChild,'ranger',6*i)
   $(k).onclick=()=>travel(k)
  })
  window.onkeydown=e=>{
@@ -305,7 +324,7 @@ function controls(){
   if(k==='m')browse(false)
   if(k==='f')browse(true)
   if(k==='l')labels=!labels
-  if(['1','2','3'].includes(k))travel(['walk','jeep','boat'][Number(k)-1])
+  if(['1','2'].includes(k))travel(['walk','boat'][Number(k)-1])
  }
  window.onkeyup=e=>keys.delete(e.key.toLowerCase())
  window.onblur=()=>{keys.clear();jx=jy=0}
@@ -353,6 +372,6 @@ Promise.all(Object.keys(frames).map(async k=>{
  img.src=globalThis.artwork?.[k]||k+'.png'
  await img.decode()
 })).then(()=>{
- controls();sync();tip('Use arrows or drag the stick · Tap animals')
+ prepareSprites();controls();sync();tip('Use arrows or drag the stick · Tap animals')
  requestAnimationFrame(frame)
 }).catch(err=>{console.error(err);$('tip').textContent='Could not load the artwork. Please reload.'})
