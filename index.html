@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Animals of the World • Owen’s Safari</title>
+<style>
+*{box-sizing:border-box}body{background:#32563b;color:#233f32;margin:0;font:600 16px "Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+#game{width:100%;height:100dvh;display:block;touch-action:none;cursor:crosshair}
+button,input,select{font:inherit;color:inherit;border:0;border-radius:18px;padding:11px 18px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#ffca55;cursor:pointer;box-shadow:0 4px #b27431,0 7px 12px #2a220b42;transition:transform .12s}
+button:hover{transform:translateY(-2px);filter:brightness(1.05)}button:active{transform:translateY(2px)}
+button:focus-visible{outline:4px solid white}button svg{width:23px;height:23px}
+nav,header,#drive,#tip,#zoom,#stick{position:fixed}
+nav,header,#drive,#zoom{display:flex;align-items:center;gap:12px}
+header,#tip,#zoom,#drive{background:#183e33f5;border:2px solid #fff2c0b0;color:#fffae4;box-shadow:0 5px 14px #23210042;border-radius:24px}
+header{top:18px;left:20px;padding:8px 20px 9px 9px;pointer-events:none}
+#mini{width:70px;height:70px;border:3px solid #ffdc87;border-radius:50%;background:#288ab1}
+#zone{font-size:clamp(16px,2.1vw,25px);letter-spacing:-.5px;line-height:1.25}
+small{display:block;text-transform:uppercase;letter-spacing:2px;color:#fcce68;font:bold 11px system-ui;margin-bottom:3px}
+nav{right:20px;top:22px;flex-wrap:wrap}
+#book,#sound{background:#fff6d7;box-shadow:0 4px #bca175,0 7px 12px #2a220b42}
+#drive{bottom:22px;right:20px;padding:5px;gap:4px}
+#drive button,#zoom button{background:none;color:white;box-shadow:none;padding:6px 12px}
+#drive [aria-pressed=true]{background:#ffcf68;color:#183e33}
+#drive canvas{width:42px;height:42px}#drive button:disabled{cursor:default;opacity:.55}
+#zoom{right:20px;top:43%;flex-direction:column;gap:0}#zoom button{font-size:23px}
+#tip{bottom:25px;left:45%;transform:translateX(-50%);padding:12px 22px;pointer-events:none;white-space:nowrap;text-align:center}
+#stick{left:24px;bottom:22px;width:108px;height:108px;border:3px solid #fffad8a6;border-radius:50%;background:#173e3459;touch-action:none;display:grid;place-items:center}
+#stick span{background:#fff5d7cc;border-radius:50%;width:45%;height:45%;pointer-events:none}
+dialog{width:min(920px,95vw);max-height:91dvh;border-radius:26px;background:#fff6dc;color:#234c3c;border:5px solid #254e3f;padding:0;box-shadow:0 12px 50px #0d291565;overscroll-behavior:contain}
+dialog::backdrop{background:#081d25a8}
+#bar{position:sticky;top:0;padding:16px 20px;background:#fff6dc;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(20px,3vw,30px);letter-spacing:-1px;margin:0}h2{margin:20px 0 10px;font-size:19px}
+#content{padding:0 20px 24px}
+#atlas{width:100%;display:block;border-radius:20px;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.tiles button{background:#f3e7c5;box-shadow:0 3px #cebd93;font-size:14px;flex-direction:column;padding:10px}
+.tiles canvas{width:78px;height:72px;object-fit:contain;pointer-events:none}
+#search{min-width:0;width:min(100%,320px);border:1px solid #adac85}
+[hidden]{display:none!important}
+@media(max-width:1300px){#tip{font-size:13px;bottom:104px;left:50%;max-width:77vw;white-space:normal}}@media(max-width:920px){#drive canvas{width:30px;height:30px}#drive button{font-size:13px;padding:7px}#stick{width:86px;height:86px}header{left:8px;top:8px;padding:5px 12px 5px 6px}nav{top:12px;right:8px;gap:6px}nav button{padding:9px}#mini{width:47px;height:47px}}
+@media(max-width:660px){nav span{display:none}header{gap:6px;max-width:56vw}#mini{display:none}header{padding:8px 13px}small{font-size:9px}#drive{right:10px;bottom:14px}#drive button{flex-direction:column;gap:1px}#stick{left:10px;bottom:14px}#zoom{right:7px}#tip{bottom:115px;padding:7px 12px}#bar{padding:12px}#content{padding:0 12px 22px}.tiles{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}}
+@media(max-height:500px){#tip{top:8px;bottom:auto;max-width:30vw;padding:6px 9px}#drive{bottom:8px}#stick{bottom:8px}#zoom{top:35%}nav span{display:none}}
+</style></head>
+<body>
+<canvas id="game" aria-label="Owen’s Safari. Use arrow keys or WASD to explore."></canvas>
+<header><canvas id="mini" width="144" height="144"></canvas><div><small id="region">Owen’s Safari</small><div id="zone">Animals of the World</div></div></header>
+<nav>
+<button id="sound" title="Nature sounds" aria-label="Nature sounds" aria-pressed="false">♫</button>
+<button id="book" aria-label="Find an animal" title="Find an animal (A–Z)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="4" cy="10" r="3"/><circle cx="9" cy="5" r="3"/><circle cx="16" cy="5" r="3"/><circle cx="21" cy="10" r="3"/><path d="M5 16Q12 4 19 16Q23 24 13 21Q12 20 11 21Q1 24 5 16"/></svg><span>Animals</span></button>
+<button id="map" aria-label="World map" title="World map (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg><span>World map</span></button>
+</nav>
+<div id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+<div id="stick" aria-label="Drag to move"><span></span></div><div id="tip" role="status">Getting the safari ready…</div>
+<div id="drive"><button id="walk"><canvas></canvas>Walk</button><button id="jeep"><canvas></canvas>Jeep</button><button id="boat"><canvas></canvas>Boat</button></div>
+<dialog><div id="bar"><h1></h1><input type="search" id="search" placeholder="Find an animal…" aria-label="Find an animal"><button id="close">Close</button></div><div id="content"></div></dialog>
+<script src="animals.js"></script><script src="game.js"></script></body></html>
