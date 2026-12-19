@@ -61,8 +61,8 @@ function tip(message){
 }
 function sync(){
  const p=habitat(x,y)
- mode=water(p)?'boat':'walk'
- for(const k of ['walk','boat'])$(k).setAttribute('aria-pressed',mode===k)
+ mode=water(p)?'swim':'walk'
+ for(const k of ['walk','swim'])$(k).setAttribute('aria-pressed',mode===k)
  if(p!==lastPlace){
   lastPlace=p
   $('region').textContent=continents[p.continent]
@@ -76,15 +76,15 @@ function visit(p,id=null){
 }
 function travel(k){
  goal=null
- if((mode==='boat')!==(k==='boat')){
+ if(mode!==k){
   // Search outwards for the opposite shore.
   outer:for(let r=380;r<240000;r+=320)for(let i=0;i<32;i++){
    const a=x+r*Math.cos(i*TAU/32),b=y+r*Math.sin(i*TAU/32)
-   if(a>0&&b>0&&a<WIDTH&&b<HEIGHT&&water(habitat(a,b))===(k==='boat')){
+   if(a>0&&b>0&&a<WIDTH&&b<HEIGHT&&water(habitat(a,b))===(k==='swim')){
     x=a;y=b;focus=null;break outer
    }
   }
-  tip(k==='boat'?'Off to the water!':'Back on shore')
+  tip(k==='swim'?'Snorkel on!':'Back on shore')
  }
  sync()
 }
@@ -96,7 +96,7 @@ function move(dt){
  const n=Math.hypot(dx,dy)
  moving=n>.02
  if(!moving)return
- const step=Math.min(goal?n:Infinity,dt*({walk:240,boat:930}[mode])*(keys.has('shift')?2:1))
+ const step=Math.min(goal?n:Infinity,dt*({walk:240,swim:930}[mode])*(keys.has('shift')?2:1))
  x=clamp(x+step*dx/n,0,WIDTH);y=clamp(y+step*dy/n,0,HEIGHT)
  if(Math.abs(dx)>.08)face=Math.sign(dx)
  if(goal&&step>=n)goal=null
@@ -169,6 +169,63 @@ function paint(c,key,id,a,b,size,dir=1,angle=0){
  if(clean)c.drawImage(clean,-w/2,-h,w,h)
  else c.drawImage(images[key],...f,-w/2,-h,w,h);c.restore()
  return h
+}
+// Draw the same ranger treading water or swimming, with alternating strokes.
+function swimmer(c,a,b,dir,time,active){
+ const phase=time*(active?9:3),kick=Math.sin(phase)
+ c.save()
+ c.translate(a,b+Math.sin(time*3)*2)
+ c.scale(dir,1)
+ c.lineCap='round'
+ function line(points,width,color){
+  c.beginPath()
+  for(const [u,v] of points)c.lineTo(u,v)
+  c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function rim(points,width,color){
+  line(points,width+3,'#38291f')
+  line(points,width,color)
+ }
+ oval(c,-9,7,62,17,'#08577766')
+ for(let i=0;i<6;i++){
+  const p=(time*(active?1.6:.55)+i/6)%1
+  oval(c,-48-p*(active?62:15),(i%2?1:-1)*(8+p*16),5*(1-p),2*(1-p),'#deffffcb')
+ }
+ for(const side of [-1,1]){
+  const v=side*(7+kick*(active?6:2))
+  const u=-49+side*kick*(active?8:2)
+  rim([[-20,3],[u,v]],9,'#ba9964')
+  rim([[u,v],[u-16,v*1.4]],10,'#16b8bd')
+  line([[u-4,v],[u-15,v*1.4]],2,'#a0fff2')
+ }
+ function arm(side){
+  const reach=side*kick*(active?28:8)
+  const v=side*(18+Math.cos(phase)*7)
+  rim([[4,side*6],[5+reach*.5,v],[16+reach,v+4]],10,'#f7b576')
+  oval(c,16+reach,v+4,7,5,'#ffcb8d')
+  oval(c,14+reach,v+9,11,2,'#e1ffff')
+ }
+ arm(-1)
+ oval(c,-11,1,26,14,'#422a1c')
+ oval(c,-10,0,24,12,'#deb461')
+ oval(c,-21,0,9,12,'#70502e')
+ arm(1)
+ oval(c,0,7,10,8,'#ebc879')
+ // Use the walking frame's head above the waterline.
+ const [sx,sy,w]=frames.ranger[1]
+ c.drawImage(images.ranger,sx,sy,w,161,-17,-49,68,53)
+ rim([[3,-13],[30,-13]],5,'#16848c')
+ c.beginPath();c.roundRect(10,-22,30,16,7)
+ c.fillStyle='#75edff55';c.fill()
+ c.lineWidth=5;c.strokeStyle='#172f38';c.stroke()
+ c.lineWidth=2;c.strokeStyle='#39e1ed';c.stroke()
+ line([[14,-17],[17,-19],[22,-19]],2,'white')
+ rim([[26,-3],[20,1],[7,0],[2,-6],[-3,-39]],4,'#ffc624')
+ rim([[-3,-39],[-4,-46]],6,'#ff582b')
+ for(const [u,v,w] of [[-40,12,18],[24,9,20],[-5,23,14],[43,1,7]]){
+  oval(c,u+kick*3,v,w,1.7,'#dbffffdd')
+ }
+ c.restore()
 }
 const rangerHeight=127
 function dimensions(id){
@@ -246,7 +303,7 @@ function render(){
  spots.forEach(([a,b],i)=>{
   if(habitat(p.x+a,p.y+b)===p)critter(p.x+a,p.y+b,ids[i%ids.length],i*13.6,p,i===0&&focus!==null)
  })
- draw.push({key:'ranger',a:x,b:y+44,size:mode==='walk'?rangerHeight:212,id:mode==='walk'?(moving?1+Math.floor(t*8)%2:0):6,dir:face,bob:moving?Math.abs(Math.sin(t*10))*7:mode==='boat'?Math.sin(t*3)*4:0})
+ if(mode==='walk')draw.push({key:'ranger',a:x,b:y+44,size:rangerHeight,id:moving?1+Math.floor(t*8)%2:0,dir:face,bob:moving?Math.abs(Math.sin(t*10))*7:0})
  for(const o of draw.sort((a,b)=>a.key==='ranger'?1:b.key==='ranger'?-1:a.b-b.b)){
   const {a,b,size,id,key,dir,bob=0}=o
   if(key==="terrain"&&hits.some(h=>Math.abs(h.a-a)<size*.38&&b-h.b>=0&&b-h.b<size*.76))ctx.globalAlpha=.26
@@ -259,6 +316,7 @@ function render(){
   ctx.globalAlpha=1
  }
  ctx.globalAlpha=1
+ if(mode==='swim')swimmer(ctx,x,y,face,t,moving)
  for(const o of hits)if(labels||o.selected||Math.hypot(o.a-x,o.b-y)<115)label(o.a,o.b-o.height-15,animals[o.id])
 }
 
@@ -326,8 +384,13 @@ function controls(){
  $('book').onclick=()=>browse(true);$('map').onclick=()=>browse(false);$('close').onclick=()=>dialog.close()
  $('plus').onclick=()=>zoom=Math.min(2,zoom*1.2)
  $('minus').onclick=()=>zoom=Math.max(.65,zoom/1.2)
- ;['walk','boat'].forEach((k,i)=>{
-  icon($(k).firstElementChild,'ranger',6*i)
+ ;['walk','swim'].forEach((k,i)=>{
+  const el=$(k).firstElementChild
+  if(i===0)icon(el,'ranger',0)
+  else{
+   el.width=130;el.height=100
+   swimmer(el.getContext('2d'),77,60,1,0,false)
+  }
   $(k).onclick=()=>travel(k)
  })
  window.onkeydown=e=>{
@@ -341,7 +404,7 @@ function controls(){
    browse(true)
   }
   if(k==='l')labels=!labels
-  if(['1','2'].includes(k))travel(['walk','boat'][Number(k)-1])
+  if(['1','2'].includes(k))travel(['walk','swim'][Number(k)-1])
  }
  window.onkeyup=e=>keys.delete(e.key.toLowerCase())
  window.onblur=()=>{keys.clear();jx=jy=0}
