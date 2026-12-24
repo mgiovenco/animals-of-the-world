@@ -36,9 +36,14 @@ function continentAt(x,y){
  }
  return mask?31-Math.clz32(mask):7
 }
-const byContinent=continents.map((_,i)=>places.filter(p=>p.continent===i&&p.kind!=='river'))
+const lake=places.find(p=>p.kind==='lagoon')
+const byContinent=continents.map((_,i)=>places.filter(p=>p.continent===i&&p.kind!=='river'&&p!==lake))
 function habitat(x,y){
  const id=continentAt(x,y)
+ if(id===1&&Math.abs(x-lake.x)<3400&&Math.abs(y-lake.y)<2700){
+  const dx=(x-lake.x)/3100,dy=(y-lake.y)/2300
+  if(dx*dx+dy*dy<1+.09*Math.sin(dx*9+dy*6))return lake
+ }
  if(id===2&&river(x,y))return places[16]
  let best=Infinity,place
  for(const p of byContinent[id]){
@@ -47,7 +52,7 @@ function habitat(x,y){
  }
  return place
 }
-const water=p=>p.continent===7||p.kind==='river'
+const water=p=>p.continent===7||p.kind==='river'||p===lake
 
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d')
 const dialog=document.querySelector('dialog'),images={},keys=new Set()
@@ -103,6 +108,8 @@ function move(dt){
  sync()
 }
 const biomes={
+ mist:['#479777',5,8,7,6,5],ridge:['#94ada1',11,17,13,14],
+ lagoon:['#349d91',23],trench:['#153866',23],
  grass:['#eace75',0,1,2,3,4,2],dry:['#e79e5c',3,21,2,22],sand:['#f3cf88',21,24,22,2],
  cactus:['#eeb26b',20,21,22,20],jungle:['#7db954',5,8,7,6,5,13],bamboo:['#a3c962',9,8,7,5,9],
  wet:['#9cbf61',6,4,14,13,4],woods:['#99c961',10,12,14,13,10],farm:['#bcdb70',10,4,14,2],
@@ -112,6 +119,33 @@ const biomes={
 const tiles=new Map(),S=640
 function oval(c,x,y,w,h,color){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()
+}
+// Each habitat gets its own small details, baked into the ground tile once.
+function habitatDetail(c,a,b,kind,r){
+ // Keep whole plants and pools of light inside the cached tile.
+ if(a<56||b<56||a>S-56||b>S-56)return
+ if(kind==='lagoon'){
+  c.fillStyle='#429964'
+  c.beginPath();c.moveTo(a,b);c.arc(a,b,24+r()*14,.35,TAU);c.fill()
+  oval(c,a-3,b-4,19,13,'#83bf5c')
+  if(r()<.45){
+   for(let k=0;k<6;k++)oval(c,a+9*Math.cos(k*TAU/6),b+8*Math.sin(k*TAU/6),7,6,'#ffe1ee')
+   oval(c,a,b,6,5,'#ffb624')
+  }
+ }else if(kind==='trench'){
+  const glow=c.createRadialGradient(a,b,1,a,b,54)
+  glow.addColorStop(0,'#48fbff55');glow.addColorStop(1,'#00dfff00')
+  oval(c,a,b,54,54,glow)
+  for(let k=0;k<6;k++)oval(c,a+40*r()-20,b+40*r()-20,2,2,'#a6fff9')
+ }else if(kind==='ridge'){
+  for(let k=0;k<7;k++)oval(c,a+r()*55,b+r()*24,4,5,k%2?'#ffde66':'#ded0ff')
+ }else if(kind==='mist'){
+  for(let k=0;k<6;k++){
+   c.save();c.translate(a,b);c.rotate(k*TAU/6)
+   oval(c,14,0,17,6,k%2?'#277960':'#85c845');c.restore()
+  }
+  oval(c,a,b,6,7,'#ff9259')
+ }
 }
 // Cache painted ground separately from the moving wildlife.
 function ground(i,j){
@@ -130,6 +164,8 @@ function ground(i,j){
  }
  for(let n=0;n<490;n++){
   const a=S*rand(),b=S*rand(),p=habitat(i*S+a,j*S+b)
+  if(n%32===0)habitatDetail(c,a,b,p.kind,rand)
+  if(p.kind==='trench')continue
   if(water(p)){
    oval(c,a,b,4+rand()*24,1+rand()*2,'#ddffff60')
   }else{
@@ -221,11 +257,13 @@ function render(){
    const rand=random((i*92837111)^(j*689287499)^step)
    const a=(i+.15+rand()*.7)*step,b=(j+.15+rand()*.7)*step,h=habitat(a,b)
    if(Math.abs(a-h.x)<768&&Math.abs(b-h.y)<520)continue
+   if(h.kind==='trench'&&Math.abs(a-h.x)<1150&&Math.abs(b-h.y)<880)continue
    fn(a,b,h,rand)
   }
  }
  grid(296,(a,b,h,r)=>{
   const list=biomes[h.kind]
+  if(h.kind==='trench'||h===lake)return
   if(water(h)&&r()<.68)return
   const id=list[1+Math.floor(r()*(list.length-1))]
   prop(a,b,id,([2,7,13,14,18,22,23].includes(id)?112:309)*(.68+r()*.62))
@@ -236,7 +274,13 @@ function render(){
   for(const [a,b,i,s] of [[-510,-110,1,340],[405,-95,2,365],[-125,-225,3,142],[-590,408,3,167],[590,395,1,220],[170,425,3,115]]){
    if(habitat(p.x+a,p.y+b)===p)prop(p.x+a,p.y+b,list[i]||list[1],s)
   }
- }else for(const a of [-490,475,-215,124])prop(p.x+a,p.y+(Math.abs(a)>400?345:-280),list[1],155)
+ }else if(p.kind!=='trench'&&p!==lake)for(const a of [-490,475,-215,124])prop(p.x+a,p.y+(Math.abs(a)>400?345:-280),list[1],155)
+ if(p.kind==='trench'){
+  for(let n=0;n<48;n++){
+   const u=Math.sin(n*29.3)*690+Math.sin(t+n)*13,v=Math.cos(n*37)*440+Math.cos(t+n)*11
+   oval(ctx,x+u,y+v,2,2,'rgba(115,255,247,'+(.5+.4*Math.sin(n+t*2))+')')
+  }
+ }
  const ids=focus===null?p.ids:[focus,...p.ids.filter(n=>n!==focus)]
  // Stagger large bodies around the landing point without changing the spawn count.
  const spacious=water(p)&&ids.slice(0,5).some(id=>dimensions(id).width>350)
